@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/devuri/zipit/compare/v0.2.11...v0.3.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* markdown files in configured directories are no longer included by default. Set 'includeMarkdown' => true or pass --include-markdown to restore the previous behaviour.
+
+### Features
+
+* skip markdown files by default in zipit and copy ([8903370](https://github.com/devuri/zipit/commit/8903370f56ee6957035be01cc00e835b6c02768c))
+
+
+### Miscellaneous Chores
+
+* codefix ([2ab2423](https://github.com/devuri/zipit/commit/2ab24233ae76210fbce4c905ff7cc86c8c88faac))
+* new bin fle ([19a54eb](https://github.com/devuri/zipit/commit/19a54eb9b28d5d31319c06ab1fe78b2250be10c3))
+
 ## [0.2.11](https://github.com/devuri/zipit/compare/v0.2.10...v0.2.11) (2026-11-19)
 
 
