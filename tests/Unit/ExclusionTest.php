@@ -1,9 +1,7 @@
 <?php
 
 /*
- * This file is part of the WPframework package.
- *
- * (c) Uriel Wilson
+ * This file is part of the ZipIt-CLI package.
  *
  * The full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
@@ -50,14 +48,18 @@ class ExclusionTest extends TestCase
         return ['zipit' => ['zipit'], 'copy' => ['copy']];
     }
 
-    /** @dataProvider commands */
+    /**
+     * @dataProvider commands
+     */
     public function test_markdown_is_skipped_by_default(string $command): void
     {
         $this->assertSame(self::KEPT, $this->build($command, ['files' => ['src']]));
         $this->assertStringContainsString('Skipped 3 markdown file(s)', $this->display);
     }
 
-    /** @dataProvider commands */
+    /**
+     * @dataProvider commands
+     */
     public function test_config_and_flag_keep_markdown(string $command): void
     {
         $all = array_merge(self::KEPT, self::SKIPPED);
@@ -68,7 +70,9 @@ class ExclusionTest extends TestCase
         $this->assertSame($all, $this->build($command, ['files' => ['src']], ['--include-markdown' => true]));
     }
 
-    /** @dataProvider commands */
+    /**
+     * @dataProvider commands
+     */
     public function test_listed_files_are_kept_and_not_counted_as_skipped(string $command): void
     {
         $files = $this->build($command, ['files' => ['src', 'src/README.md', 'src/GUIDE.MD' => 'guide.md']]);
@@ -78,7 +82,9 @@ class ExclusionTest extends TestCase
         $this->assertStringContainsString('Skipped 1 markdown file(s)', $this->display);
     }
 
-    /** @dataProvider commands */
+    /**
+     * @dataProvider commands
+     */
     public function test_exclude_always_wins(string $command): void
     {
         $files = $this->build($command, [
@@ -92,7 +98,9 @@ class ExclusionTest extends TestCase
         $this->assertContains('src/GUIDE.MD', $files);
     }
 
-    /** @dataProvider commands */
+    /**
+     * @dataProvider commands
+     */
     public function test_exclude_does_not_match_siblings_sharing_a_prefix(string $command): void
     {
         $this->write('lib/docs/a.php', 'lib/docs/sub/b.php', 'lib/docs-api/c.php', 'lib/docs.php');
@@ -103,7 +111,9 @@ class ExclusionTest extends TestCase
         );
     }
 
-    /** @dataProvider commands */
+    /**
+     * @dataProvider commands
+     */
     public function test_directory_named_like_markdown_is_still_scanned(string $command): void
     {
         $this->write('lib/site.md/index.php');
@@ -119,7 +129,9 @@ class ExclusionTest extends TestCase
         }
     }
 
-    /** Runs a command and returns the sorted relative paths of the files it produced. */
+    /**
+     * Runs a command and returns the sorted relative paths of the files it produced.
+     */
     private function build(string $command, array $config, array $input = []): array
     {
         $config += ['baseDir' => $this->dir, 'outputDir' => $this->dir . '/out', 'outputFile' => 'build.zip'];

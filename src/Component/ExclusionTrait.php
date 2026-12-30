@@ -1,9 +1,7 @@
 <?php
 
 /*
- * This file is part of the WPframework package.
- *
- * (c) Uriel Wilson
+ * This file is part of the ZipIt-CLI package.
  *
  * The full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
@@ -17,7 +15,9 @@ trait ExclusionTrait
 {
     private bool $includeMarkdown = false;
 
-    /** @var array<string, true> Markdown files skipped by default, keyed by path. */
+    /**
+     * @var array<string, true> Markdown files skipped by default, keyed by path.
+     */
     private array $skippedMarkdown = [];
 
     private function resolveExcludes(string $baseDir, array $excludes): array
@@ -70,7 +70,7 @@ trait ExclusionTrait
         }
 
         if ($skipped) {
-            $io->note(sprintf(
+            $io->note(\sprintf(
                 "Skipped %d markdown file(s). Use --include-markdown or set 'includeMarkdown' => true to keep them.",
                 \count($skipped)
             ));
