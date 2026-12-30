@@ -91,7 +91,7 @@
             "box compile",
             "box info zipit",
             "chmod +x zipit",
-            "php zipit --help"
+            "php bin/zipit --help"
         ],
         "phpstan": "@php ./vendor/bin/phpstan analyse",
         "psalm": "vendor/bin/psalm",
@@ -109,7 +109,7 @@
             "composer no-dev -q"
         ],
         "php-cs-fixer": [
-            "composer require --dev friendsofphp/php-cs-fixer ^3.13 -q",
+            "composer require --dev friendsofphp/php-cs-fixer ^3.95 -q",
             "vendor/bin/php-cs-fixer fix",
             "composer remove --dev friendsofphp/php-cs-fixer -q",
             "composer install --no-dev -q"

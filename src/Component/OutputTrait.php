@@ -1,7 +1,7 @@
 <?php
 
 /*
- * This file is part of the WPframework package.
+ * This file is part of the ZipIt-CLI package.
  *
  * (c) Uriel Wilson
  *
@@ -19,6 +19,7 @@ trait OutputTrait
             'baseDir' => getcwd(),
             'files'   => [],
             'exclude' => [],
+            'includeMarkdown' => false,
             'outputDir' => getcwd() . "/zipit",
             'outputFile' => "/project-archive-$outputTime.zip",
         ], $getConfig);

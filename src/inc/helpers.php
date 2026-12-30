@@ -1,7 +1,7 @@
 <?php
 
 /*
- * This file is part of the WPframework package.
+ * This file is part of the ZipIt-CLI package.
  *
  * (c) Uriel Wilson
  *

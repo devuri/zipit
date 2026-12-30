@@ -1,7 +1,7 @@
 <?php
 
 /*
- * This file is part of the WPframework package.
+ * This file is part of the ZipIt-CLI package.
  *
  * (c) Uriel Wilson
  *
@@ -17,6 +17,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Filesystem;
@@ -24,6 +25,7 @@ use ZipArchive;
 
 class ZipItCommand extends Command
 {
+    use ExclusionTrait;
     use OutputTrait;
 
     protected static $defaultName = 'zipit';
@@ -32,7 +34,8 @@ class ZipItCommand extends Command
     {
         $this
             ->setDescription('Creates a zip file based on the configuration in .zipit-conf.php')
-            ->addArgument('config', InputArgument::OPTIONAL, 'Path to the configuration file (must be .zipit-conf.php)', null);
+            ->addArgument('config', InputArgument::OPTIONAL, 'Path to the configuration file (must be .zipit-conf.php)', null)
+            ->addOption('include-markdown', null, InputOption::VALUE_NONE, 'Keep markdown files found in configured directories');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output)
@@ -82,13 +85,10 @@ class ZipItCommand extends Command
 
         $baseDir = realpath($config['baseDir']);
 
-        // Bug fix: filter out false values from realpath() calls on non-existent exclude paths.
-        $excludes = array_values(array_filter(
-            array_map(
-                'realpath',
-                array_map(fn ($file) => $baseDir . DIRECTORY_SEPARATOR . $file, $config['exclude'])
-            )
-        ));
+        $excludes = $this->resolveExcludes($baseDir, $config['exclude']);
+
+        $this->includeMarkdown = $input->getOption('include-markdown') || true === $config['includeMarkdown'];
+        $this->skippedMarkdown = [];
 
         $files      = $config['files'];
         $filesystem = new Filesystem();
@@ -176,6 +176,7 @@ class ZipItCommand extends Command
 
         $progressBar->finish();
         $io->newLine();
+        $this->reportSkippedMarkdown($io, $baseDir, $files);
 
         $zip->close();
 
@@ -206,17 +207,6 @@ class ZipItCommand extends Command
         return Command::SUCCESS;
     }
 
-    private function isExcluded(string $filePath, array $excludes): bool
-    {
-        foreach ($excludes as $exclude) {
-            if (0 === strpos($filePath, $exclude)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * Adds a file or directory to the zip archive.
      *
@@ -231,7 +221,7 @@ class ZipItCommand extends Command
                 new RecursiveDirectoryIterator($filePath, RecursiveDirectoryIterator::SKIP_DOTS)
             );
             foreach ($iterator as $item) {
-                if ($this->isExcluded($item->getPathname(), $excludes)) {
+                if ($this->isExcluded($item->getPathname(), $excludes) || $this->skipMarkdown($item->getPathname())) {
                     continue;
                 }
                 $relativePath = substr($item->getPathname(), \strlen($basePath) + 1);
