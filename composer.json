@@ -83,7 +83,7 @@
             "chmod +x bin/zipit",
             "php bin/zipit --help"
         ],
-		"compile": [
+        "compile": [
             "composer install -q",
             "composer show --tree",
             "composer test",

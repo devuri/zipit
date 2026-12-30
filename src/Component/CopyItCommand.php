@@ -3,6 +3,8 @@
 /*
  * This file is part of the WPframework package.
  *
+ * (c) Uriel Wilson
+ *
  * The full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
@@ -15,12 +17,14 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Filesystem;
 
 class CopyItCommand extends Command
 {
+    use ExclusionTrait;
     use OutputTrait;
 
     protected static $defaultName = 'copy';
@@ -29,7 +33,8 @@ class CopyItCommand extends Command
     {
         $this
             ->setDescription('Copies files based on the configuration in .zipit-conf.php to a specified output directory')
-            ->addArgument('config', InputArgument::OPTIONAL, 'Path to the configuration file (must be .zipit-conf.php)', null);
+            ->addArgument('config', InputArgument::OPTIONAL, 'Path to the configuration file (must be .zipit-conf.php)', null)
+            ->addOption('include-markdown', null, InputOption::VALUE_NONE, 'Keep markdown files found in configured directories');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output)
@@ -67,13 +72,10 @@ class CopyItCommand extends Command
 
         $baseDir = realpath($config['baseDir']);
 
-        // Bug fix: filter out false values from realpath() calls on non-existent exclude paths.
-        $excludes = array_values(array_filter(
-            array_map(
-                'realpath',
-                array_map(fn ($file) => $baseDir . DIRECTORY_SEPARATOR . $file, $config['exclude'])
-            )
-        ));
+        $excludes = $this->resolveExcludes($baseDir, $config['exclude']);
+
+        $this->includeMarkdown = $input->getOption('include-markdown') || true === $config['includeMarkdown'];
+        $this->skippedMarkdown = [];
 
         $files      = $config['files'];
         $filesystem = new Filesystem();
@@ -137,6 +139,7 @@ class CopyItCommand extends Command
 
         $progressBar->finish();
         $io->newLine();
+        $this->reportSkippedMarkdown($io, $baseDir, $files);
 
         if (0 === \count($filesCopied)) {
             $io->warning("No files were copied. Please check your configuration.");
@@ -175,22 +178,11 @@ class CopyItCommand extends Command
         return DIRECTORY_SEPARATOR . $directory[0] . DIRECTORY_SEPARATOR . $outputFile[0];
     }
 
-    private function isExcluded(string $filePath, array $excludes): bool
-    {
-        foreach ($excludes as $exclude) {
-            if (0 === strpos($filePath, $exclude)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * Recursively copies files/directories from $filePath into $outputDirectory.
      * Also tracks copied files in $filesCopied and accumulates total sizes in $totalSize.
      *
-     * @param string|null $destOverride When set, the file is placed at this path inside
+     * @param null|string $destOverride When set, the file is placed at this path inside
      *                                  $outputDirectory instead of its path relative to $basePath.
      *                                  Only applies to single files; directories always use their
      *                                  relative path.
@@ -212,7 +204,7 @@ class CopyItCommand extends Command
             );
             foreach ($iterator as $item) {
                 $currentPath = $item->getPathname();
-                if ($this->isExcluded($currentPath, $excludes)) {
+                if ($this->isExcluded($currentPath, $excludes) || ( ! $item->isDir() && $this->skipMarkdown($currentPath))) {
                     continue;
                 }
 

@@ -3,6 +3,8 @@
 /*
  * This file is part of the WPframework package.
  *
+ * (c) Uriel Wilson
+ *
  * The full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
@@ -15,6 +17,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Filesystem;
@@ -22,6 +25,7 @@ use ZipArchive;
 
 class ZipItCommand extends Command
 {
+    use ExclusionTrait;
     use OutputTrait;
 
     protected static $defaultName = 'zipit';
@@ -30,7 +34,8 @@ class ZipItCommand extends Command
     {
         $this
             ->setDescription('Creates a zip file based on the configuration in .zipit-conf.php')
-            ->addArgument('config', InputArgument::OPTIONAL, 'Path to the configuration file (must be .zipit-conf.php)', null);
+            ->addArgument('config', InputArgument::OPTIONAL, 'Path to the configuration file (must be .zipit-conf.php)', null)
+            ->addOption('include-markdown', null, InputOption::VALUE_NONE, 'Keep markdown files found in configured directories');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output)
@@ -64,17 +69,26 @@ class ZipItCommand extends Command
             return Command::FAILURE;
         }
 
+        $archiveRoot = $getConfig['archiveRoot'] ?? null;
+        if (\array_key_exists('archiveRoot', $getConfig) && (
+            ! \is_string($archiveRoot) || '' === trim($archiveRoot) || preg_match('/\A\s*\z/u', $archiveRoot)
+            || '.' === $archiveRoot || '..' === $archiveRoot
+            || false !== strpbrk($archiveRoot, '/\\')
+            || preg_match('/[\x00-\x1f\x7f]/', $archiveRoot)
+        )) {
+            $io->error("Invalid 'archiveRoot': expected a single non-empty directory name without separators or control characters.");
+
+            return Command::FAILURE;
+        }
+
         $config = $this->setOutputConfig($outputTime, $getConfig);
 
         $baseDir = realpath($config['baseDir']);
 
-        // Bug fix: filter out false values from realpath() calls on non-existent exclude paths.
-        $excludes = array_values(array_filter(
-            array_map(
-                'realpath',
-                array_map(fn ($file) => $baseDir . DIRECTORY_SEPARATOR . $file, $config['exclude'])
-            )
-        ));
+        $excludes = $this->resolveExcludes($baseDir, $config['exclude']);
+
+        $this->includeMarkdown = $input->getOption('include-markdown') || true === $config['includeMarkdown'];
+        $this->skippedMarkdown = [];
 
         $files      = $config['files'];
         $filesystem = new Filesystem();
@@ -149,7 +163,7 @@ class ZipItCommand extends Command
                 continue;
             }
 
-            $this->addFileToZip($zip, $filePath, $baseDir, $excludes, $destOverride);
+            $this->addFileToZip($zip, $filePath, $baseDir, $excludes, $destOverride, $archiveRoot);
             $filesAdded[] = $destOverride ? "$source -> $destOverride" : $filePath;
 
             // Bug fix: only call filesize() on actual files, not directories.
@@ -162,6 +176,7 @@ class ZipItCommand extends Command
 
         $progressBar->finish();
         $io->newLine();
+        $this->reportSkippedMarkdown($io, $baseDir, $files);
 
         $zip->close();
 
@@ -192,40 +207,29 @@ class ZipItCommand extends Command
         return Command::SUCCESS;
     }
 
-    private function isExcluded(string $filePath, array $excludes): bool
-    {
-        foreach ($excludes as $exclude) {
-            if (0 === strpos($filePath, $exclude)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * Adds a file or directory to the zip archive.
      *
-     * @param string|null $destOverride When set, the file is stored under this path inside the
+     * @param null|string $destOverride When set, the file is stored under this path inside the
      *                                  zip instead of its path relative to $basePath. Only applies
      *                                  to single files; directories always use their relative path.
      */
-    private function addFileToZip(ZipArchive $zip, string $filePath, string $basePath, array $excludes, ?string $destOverride = null): void
+    private function addFileToZip(ZipArchive $zip, string $filePath, string $basePath, array $excludes, ?string $destOverride = null, ?string $archiveRoot = null): void
     {
         if (is_dir($filePath)) {
             $iterator = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($filePath, RecursiveDirectoryIterator::SKIP_DOTS)
             );
             foreach ($iterator as $item) {
-                if ($this->isExcluded($item->getPathname(), $excludes)) {
+                if ($this->isExcluded($item->getPathname(), $excludes) || $this->skipMarkdown($item->getPathname())) {
                     continue;
                 }
                 $relativePath = substr($item->getPathname(), \strlen($basePath) + 1);
-                $zip->addFile($item->getPathname(), $relativePath);
+                $zip->addFile($item->getPathname(), null !== $archiveRoot ? $archiveRoot . '/' . $relativePath : $relativePath);
             }
         } else {
             $relativePath = $destOverride ?? substr($filePath, \strlen($basePath) + 1);
-            $zip->addFile($filePath, $relativePath);
+            $zip->addFile($filePath, null !== $archiveRoot ? $archiveRoot . '/' . $relativePath : $relativePath);
         }
     }
 
