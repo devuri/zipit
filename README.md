@@ -10,6 +10,7 @@
 - **Customizable Output**: Optionally specify the output file name and path in the configuration file.
 - **Optional Archive Root**: Place ZIP entries beneath a single named folder without changing source paths.
 - **Recursive Archiving**: Automatically includes directories and their contents.
+- **Markdown Skipped by Default**: Leaves `.md` and `.markdown` files out of scanned directories unless you opt in.
 - **Styled Output**: Color-coded messages for warnings, errors, and success feedback.
 - **Progress Bar**: Visual progress tracking for long-running operations.
 - **Custom Config Path**: Optionally specify a configuration file path as a CLI argument.
@@ -52,7 +53,8 @@ return [
 |---|---|---|
 | `baseDir` | Yes | Root directory for all source paths. All paths in `files` and `exclude` are relative to this. |
 | `files` | Yes | Files and directories to include. Supports plain strings and `source => dest` remapping (see below). |
-| `exclude` | No | Files and directories to exclude. Paths are relative to `baseDir`. |
+| `exclude` | No | Files and directories to exclude. Paths are relative to `baseDir`. Always takes precedence over every other rule. |
+| `includeMarkdown` | No | Set to `true` to keep markdown files found in directories. Defaults to `false` (see below). |
 | `archiveRoot` | No | Single folder name to prefix to every ZIP entry; omitted by default. Ignored by `copy`. |
 | `outputDir` | No | Output directory. Defaults to a timestamped directory if not set. |
 | `outputFile` | No | Output filename. Defaults to `project-archive-{timestamp}.zip` if not set. |
@@ -71,6 +73,20 @@ By default, every entry in `files` preserves its path relative to `baseDir` in t
 ```
 
 Plain string entries and remapped entries can be mixed freely. Remapping only applies to individual files; directories always recurse using their natural relative path.
+
+### Markdown Files
+
+When `zipit` or `copy` scans a directory, `.md` and `.markdown` files (in any letter case) are skipped, and the number skipped is reported. `.mdx` files are not affected. These markdown files are always kept, unless they match `exclude`:
+
+- files listed by name in `files`, such as `'README.md'`
+- license files whose names start with `LICENSE`, `COPYING` or `NOTICE`, such as `LICENSE.md`
+
+To keep all markdown files, set `'includeMarkdown' => true` in the configuration, or use the flag for a single run:
+
+```bash
+bin/zipit --include-markdown
+bin/zipit copy --include-markdown
+```
 
 ### Optional Archive Root
 
