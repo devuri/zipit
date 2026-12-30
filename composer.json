@@ -91,7 +91,7 @@
             "box compile",
             "box info zipit",
             "chmod +x zipit",
-            "php zipit --help"
+            "php bin/zipit --help"
         ],
         "phpstan": "@php ./vendor/bin/phpstan analyse",
         "psalm": "vendor/bin/psalm",
